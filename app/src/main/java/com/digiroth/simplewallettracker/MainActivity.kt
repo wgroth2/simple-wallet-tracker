@@ -44,6 +44,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.Locale
+import kotlin.random.Random
 
 /**
  * Main entry activity hosting the scrollable wallet notifications table, Storage Access
@@ -232,10 +234,11 @@ class MainActivity : ComponentActivity() {
         }
         manager.createNotificationChannel(channel)
 
+        val amountText = nextRandomTestAmount()
         val notification = NotificationCompat.Builder(this, TEST_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(getString(R.string.test_notification_sample_title))
-            .setContentText(getString(R.string.test_notification_sample_text))
+            .setContentText(getString(R.string.test_notification_sample_text, amountText))
             .setAutoCancel(true)
             .build()
 
@@ -251,5 +254,19 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val TEST_CHANNEL_ID = "wallet_tracker_debug_test"
+        private const val MIN_TEST_AMOUNT_CENTS = 1
+        private const val MAX_TEST_AMOUNT_CENTS_EXCLUSIVE = 1000
+
+        /**
+         * Generates a random formatted dollar amount string between `"0.01"` and `"9.99"` inclusive
+         * for debug test notifications.
+         *
+         * @param random Random number generator (injectable for deterministic unit tests).
+         * @return Two-decimal-place amount string in `[0.01, 9.99]`.
+         */
+        internal fun nextRandomTestAmount(random: Random = Random.Default): String {
+            val cents = random.nextInt(MIN_TEST_AMOUNT_CENTS, MAX_TEST_AMOUNT_CENTS_EXCLUSIVE)
+            return String.format(Locale.US, "%.2f", cents / 100.0)
+        }
     }
 }
