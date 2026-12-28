@@ -42,6 +42,7 @@ android {
 
         buildConfigField("long", "BUILD_TIME_EPOCH_MILLIS", "${System.currentTimeMillis()}L")
         buildConfigField("int", "BUILD_NUMBER", "$currentBuildNumber")
+        buildConfigField("boolean", "SHOW_TEST_BUTTON", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -69,7 +70,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            buildConfigField("boolean", "SHOW_TEST_BUTTON", "true")
+        }
         release {
+            buildConfigField("boolean", "SHOW_TEST_BUTTON", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -77,6 +82,7 @@ android {
                 "proguard-rules.pro"
             )
             val releaseConfig = signingConfigs.findByName("release")
+            signingConfig = signingConfigs.getByName("debug")
             if (releaseConfig?.storeFile != null) {
                 signingConfig = releaseConfig
             }

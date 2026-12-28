@@ -118,7 +118,7 @@ class MainActivity : ComponentActivity() {
                 WalletTrackerScreen(
                     notifications = notifications,
                     isListenerEnabled = isListenerEnabled,
-                    showDebugTestAction = BuildConfig.DEBUG,
+                    showDebugTestAction = shouldShowTestButton(),
                     snackbarHostState = snackbarHostState,
                     onOpenListenerSettings = ::openNotificationListenerSettings,
                     onExportCsv = ::launchCsvExport,
@@ -215,9 +215,10 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Requests `POST_NOTIFICATIONS` on Android 13+ if needed, then posts a debug test notification.
+     * No-op in release/production builds where [shouldShowTestButton] returns `false`.
      */
     private fun requestAndPostDebugTestNotification() {
-        if (!BuildConfig.DEBUG) return
+        if (!shouldShowTestButton()) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -235,8 +236,10 @@ class MainActivity : ComponentActivity() {
     /**
      * Posts a realistic sample wallet notification so the listener pipeline can be tested
      * directly inside an Android Studio emulator.
+     * No-op in release/production builds where [shouldShowTestButton] returns `false`.
      */
     private fun postDebugTestNotification() {
+        if (!shouldShowTestButton()) return
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         // `.apply { ... }` configures the receiver object (`this`) and returns it.
         val channel = NotificationChannel(
@@ -276,6 +279,19 @@ class MainActivity : ComponentActivity() {
         private const val TEST_CHANNEL_ID = "wallet_tracker_debug_test"
         private const val MIN_TEST_AMOUNT_CENTS = 1
         private const val MAX_TEST_AMOUNT_CENTS_EXCLUSIVE = 1000
+
+        /**
+         * Determines whether the "Send Test Notification" button and test-notification pipeline
+         * should be enabled. Always returns `false` in release/production builds.
+         *
+         * @param isDebugBuild Whether the current build is a debug build (defaults to [BuildConfig.DEBUG]).
+         * @param showTestButtonFlag Explicit per-build-type toggle (defaults to [BuildConfig.SHOW_TEST_BUTTON]).
+         * @return `true` only for debug builds where the test button flag is enabled.
+         */
+        internal fun shouldShowTestButton(
+            isDebugBuild: Boolean = BuildConfig.DEBUG,
+            showTestButtonFlag: Boolean = BuildConfig.SHOW_TEST_BUTTON
+        ): Boolean = isDebugBuild && showTestButtonFlag
 
         /**
          * Generates a random formatted dollar amount string between `"0.01"` and `"9.99"` inclusive

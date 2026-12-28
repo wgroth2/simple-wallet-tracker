@@ -13,7 +13,7 @@ Local-first Android app that captures Google Wallet transaction notifications vi
 2. **Scrollable Table UI:** Jetpack Compose Material 3 table displaying Date/Time, Merchant, Amount, and Details (newest-first), with row detail inspection, row deletion, and clear-all confirmation.
 3. **Excel-Compatible CSV Export:** Exports via Storage Access Framework (`ACTION_CREATE_DOCUMENT`) or Share Sheet (`FileProvider`) with a timestamped filename (`wallet-transactions-YYYYMMDD-HHMMSS.csv`), RFC 4180 escaping, and UTF-8 BOM.
 4. **i18n-Ready:** All user-facing strings live in `app/src/main/res/values/strings.xml`.
-5. **Google Play Ready:** Signed `.aab` release configuration, R8 minification, zero `INTERNET` / `QUERY_ALL_PACKAGES` permissions, and prominent in-app Notification Access disclosure.
+5. **Google Play Ready:** Signed `.aab` release configuration, R8 minification, zero `INTERNET` / `QUERY_ALL_PACKAGES` permissions, debug-only `POST_NOTIFICATIONS` permission (`app/src/debug/AndroidManifest.xml`), release-hidden test button (`SHOW_TEST_BUTTON`), and prominent in-app Notification Access disclosure. See `GOOGLE_PLAY_TODO.md` for the full Play Store launch checklist.
 6. **About Dialog:** Top-bar Info button opens a Material 3 About dialog showing the app icon, version, developer attribution, auto-incrementing build number (`build_number.properties`) & build timestamp, and BSD 3-Clause license.
 
 ## Opening & Testing in Android Studio
@@ -22,7 +22,7 @@ Local-first Android app that captures Google Wallet transaction notifications vi
 2. Let Gradle sync complete.
 3. Run the `app` configuration on an Android Emulator or physical Android device (API 26+).
 4. Tap **Enable Access**, review the disclosure, and enable **Simple Wallet Tracker** under Notification Access.
-5. In Debug builds, tap **Send Test Notification** to test the full `NotificationListenerService` → Room → Table → CSV flow without making a real tap-to-pay purchase.
+5. In Debug builds only (`BuildConfig.DEBUG && BuildConfig.SHOW_TEST_BUTTON`), tap **Send Test Notification** to test the full `NotificationListenerService` → Room → Table → CSV flow without making a real tap-to-pay purchase. This button and the `POST_NOTIFICATIONS` permission are automatically omitted in Release/Production builds.
 
 ## CLI Build & Test Commands
 

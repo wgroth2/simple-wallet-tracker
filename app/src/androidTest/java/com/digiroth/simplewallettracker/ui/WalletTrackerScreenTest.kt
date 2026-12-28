@@ -91,8 +91,36 @@ class WalletTrackerScreenTest {
 
         composeRule.onNodeWithTag("notifications_table").assertIsDisplayed()
         composeRule.onNodeWithText("Blue Bottle Coffee").assertIsDisplayed()
+        composeRule.onNodeWithTag("send_test_notification_button").assertDoesNotExist()
         composeRule.onNodeWithTag("export_csv_button").performClick()
         assertEquals(1, exportClicks)
+    }
+
+    /**
+     * Verifies that the "Send Test Notification" button is completely omitted from the UI
+     * hierarchy when `showDebugTestAction` is `false` (release/production builds).
+     */
+    @Test
+    fun releaseBuild_hidesSendTestNotificationButton() {
+        composeRule.setContent {
+            SimpleWalletTrackerTheme {
+                WalletTrackerScreen(
+                    notifications = emptyList(),
+                    isListenerEnabled = false,
+                    showDebugTestAction = false,
+                    snackbarHostState = SnackbarHostState(),
+                    onOpenListenerSettings = {},
+                    onExportCsv = {},
+                    onShareCsv = {},
+                    onDeleteNotification = {},
+                    onClearAll = {},
+                    onSendTestNotification = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("empty_state").assertIsDisplayed()
+        composeRule.onNodeWithTag("send_test_notification_button").assertDoesNotExist()
     }
 
     @Test

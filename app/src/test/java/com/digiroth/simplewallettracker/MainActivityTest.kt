@@ -7,6 +7,7 @@
 
 package com.digiroth.simplewallettracker
 
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.random.Random
@@ -16,6 +17,22 @@ import kotlin.random.Random
  */
 class MainActivityTest {
 
+    /**
+     * Verifies that the test notification button is shown only in debug builds with
+     * the build-type flag enabled, and is hidden in all release/production configurations.
+     */
+    @Test
+    fun shouldShowTestButton_hiddenInReleaseBuildsAndShownOnlyInDebug() {
+        assertTrue(MainActivity.shouldShowTestButton(isDebugBuild = true, showTestButtonFlag = true))
+        assertFalse(MainActivity.shouldShowTestButton(isDebugBuild = false, showTestButtonFlag = false))
+        assertFalse(MainActivity.shouldShowTestButton(isDebugBuild = false, showTestButtonFlag = true))
+        assertFalse(MainActivity.shouldShowTestButton(isDebugBuild = true, showTestButtonFlag = false))
+    }
+
+    /**
+     * Verifies that generated debug test amounts always fall within `[0.01, 9.99]`
+     * formatted to two decimal places and exhibit variation across calls.
+     */
     @Test
     fun nextRandomTestAmount_alwaysWithinRangeAndVaried() {
         val random = Random(12345L)
