@@ -5,7 +5,7 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker
+package com.digiroth.simplewallettracker
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -34,11 +34,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.billroth.simplewallettracker.export.CsvExporter
-import com.billroth.simplewallettracker.service.WalletNotificationListenerService
-import com.billroth.simplewallettracker.ui.WalletTrackerScreen
-import com.billroth.simplewallettracker.ui.WalletTrackerViewModel
-import com.billroth.simplewallettracker.ui.theme.SimpleWalletTrackerTheme
+import com.digiroth.simplewallettracker.export.CsvExporter
+import com.digiroth.simplewallettracker.service.WalletNotificationListenerService
+import com.digiroth.simplewallettracker.ui.WalletTrackerScreen
+import com.digiroth.simplewallettracker.ui.WalletTrackerViewModel
+import com.digiroth.simplewallettracker.ui.theme.SimpleWalletTrackerTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

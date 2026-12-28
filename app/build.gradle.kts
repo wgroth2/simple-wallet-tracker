@@ -21,11 +21,11 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.billroth.simplewallettracker"
+    namespace = "com.digiroth.simplewallettracker"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.billroth.simplewallettracker"
+        applicationId = "com.digiroth.simplewallettracker"
         minSdk = 26
         targetSdk = 35
         versionCode = 1

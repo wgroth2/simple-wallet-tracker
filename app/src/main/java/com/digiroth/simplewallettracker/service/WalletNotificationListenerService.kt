@@ -5,7 +5,7 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker.service
+package com.digiroth.simplewallettracker.service
 
 import android.app.Notification
 import android.content.ComponentName
@@ -13,10 +13,10 @@ import android.content.Context
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import com.billroth.simplewallettracker.BuildConfig
-import com.billroth.simplewallettracker.data.WalletNotificationEntity
-import com.billroth.simplewallettracker.data.WalletTrackerDatabase
-import com.billroth.simplewallettracker.parser.WalletNotificationParser
+import com.digiroth.simplewallettracker.BuildConfig
+import com.digiroth.simplewallettracker.data.WalletNotificationEntity
+import com.digiroth.simplewallettracker.data.WalletTrackerDatabase
+import com.digiroth.simplewallettracker.parser.WalletNotificationParser
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

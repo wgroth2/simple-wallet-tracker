@@ -5,7 +5,7 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker.parser
+package com.digiroth.simplewallettracker.parser
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

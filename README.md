@@ -5,7 +5,7 @@ Local-first Android app that captures Google Wallet transaction notifications vi
 - **Author:** Bill Roth (with Antigravity)
 - **Date:** 2026-12-28
 - **License:** BSD 3-Clause (Copyright (c) 2026 Bill Roth)
-- **Application ID:** `com.billroth.simplewallettracker`
+- **Application ID:** `com.digiroth.simplewallettracker`
 
 ## Features
 

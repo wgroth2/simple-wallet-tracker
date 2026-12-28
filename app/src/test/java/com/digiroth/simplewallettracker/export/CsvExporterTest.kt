@@ -5,9 +5,9 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker.export
+package com.digiroth.simplewallettracker.export
 
-import com.billroth.simplewallettracker.data.WalletNotificationEntity
+import com.digiroth.simplewallettracker.data.WalletNotificationEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

@@ -4,9 +4,9 @@
 # License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
 
 [versions]
-agp = "9.0.1"
+agp = "9.5.3"
 kotlin = "2.2.10"
-ksp = "2.2.10-2.0.2"
+ksp = "2.3.6"
 coreKtx = "1.16.0"
 lifecycleRuntimeKtx = "2.9.0"
 activityCompose = "1.10.1"

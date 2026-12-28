@@ -5,7 +5,7 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker.ui.theme
+package com.digiroth.simplewallettracker.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme

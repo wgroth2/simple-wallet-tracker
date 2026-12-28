@@ -5,13 +5,13 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker.ui
+package com.digiroth.simplewallettracker.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.billroth.simplewallettracker.data.WalletNotificationDao
-import com.billroth.simplewallettracker.data.WalletNotificationEntity
+import com.digiroth.simplewallettracker.data.WalletNotificationDao
+import com.digiroth.simplewallettracker.data.WalletNotificationEntity
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn

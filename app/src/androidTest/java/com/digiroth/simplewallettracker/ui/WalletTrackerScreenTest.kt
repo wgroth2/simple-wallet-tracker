@@ -5,7 +5,7 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker.ui
+package com.digiroth.simplewallettracker.ui
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,8 +14,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.billroth.simplewallettracker.data.WalletNotificationEntity
-import com.billroth.simplewallettracker.ui.theme.SimpleWalletTrackerTheme
+import com.digiroth.simplewallettracker.data.WalletNotificationEntity
+import com.digiroth.simplewallettracker.ui.theme.SimpleWalletTrackerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

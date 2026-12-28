@@ -5,7 +5,7 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker.ui
+package com.digiroth.simplewallettracker.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,8 +58,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.billroth.simplewallettracker.R
-import com.billroth.simplewallettracker.data.WalletNotificationEntity
+import com.digiroth.simplewallettracker.R
+import com.digiroth.simplewallettracker.data.WalletNotificationEntity
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId

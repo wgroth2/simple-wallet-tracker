@@ -9,4 +9,4 @@
 -dontwarn androidx.room.paging.**
 
 # Keep NotificationListenerService subclass referenced in AndroidManifest.xml
--keep class com.billroth.simplewallettracker.service.WalletNotificationListenerService { *; }
+-keep class com.digiroth.simplewallettracker.service.WalletNotificationListenerService { *; }

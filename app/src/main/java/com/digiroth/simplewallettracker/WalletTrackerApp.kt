@@ -5,10 +5,10 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker
+package com.digiroth.simplewallettracker
 
 import android.app.Application
-import com.billroth.simplewallettracker.data.WalletTrackerDatabase
+import com.digiroth.simplewallettracker.data.WalletTrackerDatabase
 
 /**
  * Application class for Simple Wallet Tracker providing access to the local Room database.

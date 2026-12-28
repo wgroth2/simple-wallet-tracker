@@ -5,7 +5,7 @@
  * License: BSD 3-Clause (Copyright (c) 2026 Bill Roth)
  */
 
-package com.billroth.simplewallettracker.data
+package com.digiroth.simplewallettracker.data
 
 import android.content.Context
 import androidx.room.Database
