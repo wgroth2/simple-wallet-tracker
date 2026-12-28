@@ -8,5 +8,6 @@
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 
-# Keep NotificationListenerService subclass referenced in AndroidManifest.xml
+# Keep NotificationListenerService and BootCompletedReceiver referenced in AndroidManifest.xml
 -keep class com.digiroth.simplewallettracker.service.WalletNotificationListenerService { *; }
+-keep class com.digiroth.simplewallettracker.service.BootCompletedReceiver { *; }

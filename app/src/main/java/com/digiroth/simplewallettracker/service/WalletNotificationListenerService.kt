@@ -90,6 +90,14 @@ class WalletNotificationListenerService : NotificationListenerService() {
     }
 
     /**
+     * Requests Android to rebind the listener if the system temporarily disconnects it.
+     */
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        requestServiceRebind(applicationContext)
+    }
+
+    /**
      * Cancels active coroutines when the listener service is destroyed.
      */
     override fun onDestroy() {
@@ -128,6 +136,19 @@ class WalletNotificationListenerService : NotificationListenerService() {
                 entry.equals(expectedComponent, ignoreCase = true) ||
                     entry.contains(context.packageName)
             }
+        }
+
+        /**
+         * Asks the Android system to bind [WalletNotificationListenerService] in the background.
+         *
+         * @param context Context used to construct the service [ComponentName].
+         */
+        fun requestServiceRebind(context: Context) {
+            val componentName = ComponentName(
+                context.applicationContext,
+                WalletNotificationListenerService::class.java
+            )
+            requestRebind(componentName)
         }
     }
 }

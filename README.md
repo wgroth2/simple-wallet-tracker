@@ -9,7 +9,7 @@ Local-first Android app that captures Google Wallet transaction notifications vi
 
 ## Features
 
-1. **Android `NotificationListenerService`:** Captures Google Wallet (`com.google.android.apps.walletnfcrel`) notifications locally into Room SQLite, storing both raw notification text and best-effort parsed merchant/amount/currency fields with deduplication.
+1. **Android `NotificationListenerService`:** Captures Google Wallet (`com.google.android.apps.walletnfcrel`) notifications locally into Room SQLite, storing both raw notification text and best-effort parsed merchant/amount/currency fields with deduplication. Automatically rebinds in the background on device boot (`RECEIVE_BOOT_COMPLETED`) and app updates (`MY_PACKAGE_REPLACED`).
 2. **Scrollable Table UI:** Jetpack Compose Material 3 table displaying Date/Time, Merchant, Amount, and Details (newest-first), with row detail inspection, row deletion, and clear-all confirmation.
 3. **Excel-Compatible CSV Export:** Exports via Storage Access Framework (`ACTION_CREATE_DOCUMENT`) or Share Sheet (`FileProvider`) with a timestamped filename (`wallet-transactions-YYYYMMDD-HHMMSS.csv`), RFC 4180 escaping, and UTF-8 BOM.
 4. **i18n-Ready:** All user-facing strings live in `app/src/main/res/values/strings.xml`.
