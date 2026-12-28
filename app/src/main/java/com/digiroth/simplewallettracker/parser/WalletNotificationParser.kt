@@ -15,6 +15,8 @@ import java.util.Locale
 /**
  * Best-effort parsed transaction fields extracted from a raw wallet notification.
  *
+ * `data class` automatically generates `equals`, `hashCode`, `toString`, and `copy`.
+ *
  * @property merchant Parsed merchant name, or `null` if unavailable.
  * @property amount Parsed numeric transaction amount, or `null` if no amount was detected.
  * @property currency ISO currency code (e.g., `"USD"`, `"EUR"`) or `null` if undetected.
@@ -26,8 +28,8 @@ data class ParsedWalletNotification(
 )
 
 /**
- * Pure Kotlin parser for extracting merchant, amount, and currency from Google Wallet
- * notification titles and body text.
+ * Pure Kotlin singleton (`object`) parser for extracting merchant, amount, and currency
+ * from Google Wallet notification titles and body text.
  */
 object WalletNotificationParser {
 
@@ -37,6 +39,7 @@ object WalletNotificationParser {
     /** Default deduplication window (60 seconds) for repeated notification updates. */
     const val DEFAULT_DEDUP_WINDOW_MS = 60_000L
 
+    // Triple-quoted `"""..."""` raw strings avoid double-escaping backslashes in regular expressions.
     private val symbolAmountRegex = Regex(
         """(US\$|CA\$|AU\$|[\$€£¥₹])\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)"""
     )
@@ -56,6 +59,7 @@ object WalletNotificationParser {
         RegexOption.IGNORE_CASE
     )
 
+    // `to` is an infix function that constructs a `Pair(key, value)` entry for `mapOf`.
     private val currencySymbolMap = mapOf(
         "$" to "USD",
         "US$" to "USD",
@@ -79,6 +83,7 @@ object WalletNotificationParser {
         val cleanTitle = title.trim()
         val cleanText = text.trim()
 
+        // Destructuring declaration: unpacks the `Pair<Double?, String?>` into two local variables.
         val (amount, currency) = extractAmountAndCurrency(cleanText)
             ?: extractAmountAndCurrency(cleanTitle)
             ?: (null to null)
@@ -102,6 +107,7 @@ object WalletNotificationParser {
         packageName: String,
         allowedPackages: Set<String> = setOf(GOOGLE_WALLET_PACKAGE)
     ): Boolean {
+        // `in` checks set membership (equivalent to `allowedPackages.contains(packageName)`).
         return packageName in allowedPackages
     }
 
@@ -147,9 +153,17 @@ object WalletNotificationParser {
             (existingTitle.trim() == incomingTitle.trim() && existingText.trim() == incomingText.trim())
     }
 
+    /**
+     * Attempts to extract a numeric amount and ISO currency code from [input] using
+     * symbol-prefixed, ISO-prefixed, and ISO-suffixed patterns in priority order.
+     *
+     * @param input Raw notification title or body text.
+     * @return A `Pair(amount, currencyCode)` if matched, or `null` otherwise.
+     */
     private fun extractAmountAndCurrency(input: String): Pair<Double, String>? {
         if (input.isBlank()) return null
 
+        // `?.let { ... }` (safe-call scope function) runs the block only if `find()` is non-null.
         symbolAmountRegex.find(input)?.let { match ->
             val symbol = match.groupValues[1]
             val numeric = parseAmountNumber(match.groupValues[2])
@@ -177,10 +191,24 @@ object WalletNotificationParser {
         return null
     }
 
+    /**
+     * Strips thousands-separator commas from [raw] and converts it to a [Double].
+     *
+     * @param raw Matched numeric substring (e.g., `"1,234.56"`).
+     * @return Parsed [Double], or `null` if [raw] is not a valid floating-point number.
+     */
     private fun parseAmountNumber(raw: String): Double? {
         return raw.replace(",", "").toDoubleOrNull()
     }
 
+    /**
+     * Extracts a best-effort merchant name from [title] and [text], preferring explicit
+     * `"Paid ... at <Merchant>"` phrasing before falling back to the raw [title].
+     *
+     * @param title Trimmed notification title.
+     * @param text Trimmed notification body text.
+     * @return Extracted merchant name, or `null` if none could be inferred.
+     */
     private fun extractMerchant(title: String, text: String): String? {
         if (title.isBlank() && text.isBlank()) return null
 
@@ -202,7 +230,15 @@ object WalletNotificationParser {
         return null
     }
 
+    /**
+     * Returns `true` if [value] consists exclusively of a currency amount and whitespace,
+     * preventing bare amounts from being mistaken for merchant names.
+     *
+     * @param value Candidate title string.
+     * @return `true` if nothing remains after removing matched currency amounts.
+     */
     private fun looksOnlyLikeAmount(value: String): Boolean {
+        // Chained `.let { ... }` passes the intermediate string (`it`) through each regex replacement.
         val stripped = symbolAmountRegex.replace(value, "")
             .let { isoPrefixAmountRegex.replace(it, "") }
             .let { isoSuffixAmountRegex.replace(it, "") }

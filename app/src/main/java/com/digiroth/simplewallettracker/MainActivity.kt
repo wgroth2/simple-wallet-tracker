@@ -53,6 +53,8 @@ import kotlin.random.Random
  */
 class MainActivity : ComponentActivity() {
 
+    // `by viewModels { ... }` is a Kotlin property delegate that lazily retrieves or creates
+    // a lifecycle-surviving ViewModel using the provided Factory.
     private val viewModel: WalletTrackerViewModel by viewModels {
         val dao = (application as WalletTrackerApp).database.walletNotificationDao()
         WalletTrackerViewModel.Factory(dao)
@@ -78,11 +80,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * Initializes the Compose UI, observes Room notifications, and re-checks Notification
+     * Access whenever the activity resumes from Android Settings.
+     *
+     * @param savedInstanceState Previously saved instance state bundle, or `null`.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         setContent {
             SimpleWalletTrackerTheme {
+                // `by` unwraps Compose `State<T>` so `notifications` can be read like a plain `List`.
                 val notifications by viewModel.notifications.collectAsStateWithLifecycle()
                 var isListenerEnabled by remember {
                     mutableStateOf(
@@ -90,6 +99,7 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
+                // `DisposableEffect` registers a lifecycle observer and cleans it up in `onDispose`.
                 val lifecycleOwner = LocalLifecycleOwner.current
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
@@ -104,6 +114,7 @@ class MainActivity : ComponentActivity() {
                     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
 
+                // `::methodName` (bound callable reference) passes a method directly as a lambda.
                 WalletTrackerScreen(
                     notifications = notifications,
                     isListenerEnabled = isListenerEnabled,
@@ -149,6 +160,8 @@ class MainActivity : ComponentActivity() {
         val records = viewModel.notifications.value
         lifecycleScope.launch {
             try {
+                // `withContext(Dispatchers.IO)` switches the coroutine to a background I/O thread.
+                // `.use { ... }` is Kotlin's try-with-resources: it closes the stream automatically.
                 withContext(Dispatchers.IO) {
                     contentResolver.openOutputStream(uri)?.use { stream ->
                         CsvExporter.writeToStream(records, stream)
@@ -225,6 +238,7 @@ class MainActivity : ComponentActivity() {
      */
     private fun postDebugTestNotification() {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        // `.apply { ... }` configures the receiver object (`this`) and returns it.
         val channel = NotificationChannel(
             TEST_CHANNEL_ID,
             getString(R.string.test_notification_channel_name),
@@ -247,6 +261,11 @@ class MainActivity : ComponentActivity() {
         showSnackbar(getString(R.string.test_notification_sent))
     }
 
+    /**
+     * Displays a transient Material 3 snackbar message on the main UI scope.
+     *
+     * @param message Localized message text to show.
+     */
     private fun showSnackbar(message: String) {
         lifecycleScope.launch {
             snackbarHostState.showSnackbar(message)

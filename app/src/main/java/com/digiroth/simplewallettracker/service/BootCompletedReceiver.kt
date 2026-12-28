@@ -35,6 +35,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
     }
 
     companion object {
+        // `internal` restricts visibility to the current Gradle module (accessible from unit tests).
         internal val SUPPORTED_ACTIONS = setOf(
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED
@@ -44,8 +45,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
          * Pure helper for routing boot/update actions, testable on the JVM.
          *
          * @param action Broadcast intent action string.
-         * @param isAccessEnabled Supplier returning whether Notification Access is granted.
-         * @param requestRebind Action that requests Android to rebind the listener service.
+         * @param isAccessEnabled Function type `() -> Boolean` returning whether Notification Access is granted.
+         * @param requestRebind Function type `() -> Unit` that requests Android to rebind the listener service.
          * @return `true` if a rebind was requested, `false` otherwise.
          */
         internal fun handleBootAction(

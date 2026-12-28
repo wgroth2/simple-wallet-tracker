@@ -106,6 +106,7 @@ fun WalletTrackerScreen(
     onClearAll: () -> Unit,
     onSendTestNotification: () -> Unit
 ) {
+    // `remember { mutableStateOf(...) }` keeps UI dialog state across Compose recompositions.
     var selectedNotification by remember { mutableStateOf<WalletNotificationEntity?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showDisclosureDialog by remember { mutableStateOf(false) }
@@ -284,6 +285,9 @@ private const val ABOUT_ICON_SIZE_PX = 192
 @Composable
 private fun AboutDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    // `runCatching { ... }.getOrNull()` catches any exception and maps failures to `null`.
+    // Adaptive icons are resolved via PackageManager and flattened with `toBitmap()` because
+    // Compose's `painterResource` does not accept `<adaptive-icon>` XML resources directly.
     val appIconBitmap = remember(context) {
         runCatching {
             context.packageManager.getApplicationIcon(context.packageName)
@@ -485,6 +489,7 @@ private fun NotificationsTable(
                 val displayDate = remember(item.timestampMs) {
                     formatLocalDateTime(item.timestampMs)
                 }
+                // `takeIf { ... }` returns the string only if the predicate holds, else `null`.
                 val displayMerchant = item.parsedMerchant?.takeIf { it.isNotBlank() }
                     ?: item.title.ifBlank { placeholder }
                 val displayAmount = remember(item.parsedAmount, item.currency, placeholder) {
@@ -514,6 +519,12 @@ private fun NotificationsTable(
     }
 }
 
+/**
+ * Renders a single bold column-header cell with fixed [width] inside the scrollable table.
+ *
+ * @param text Localized column header label.
+ * @param width Fixed horizontal column width.
+ */
 @Composable
 private fun TableHeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
     Text(
@@ -528,6 +539,13 @@ private fun TableHeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
     )
 }
 
+/**
+ * Renders a single data cell with fixed [width] and up to two lines of ellipsized text.
+ *
+ * @param text Cell display text.
+ * @param width Fixed horizontal column width matching the corresponding header cell.
+ * @param fontWeight Optional font weight for emphasis (e.g., merchant column).
+ */
 @Composable
 private fun TableBodyCell(
     text: String,
@@ -546,6 +564,11 @@ private fun TableBodyCell(
     )
 }
 
+/**
+ * Placeholder view shown when no wallet notifications have been recorded yet.
+ *
+ * @param modifier Layout modifier applied to the container.
+ */
 @Composable
 private fun EmptyNotificationsState(modifier: Modifier = Modifier) {
     Box(
@@ -571,6 +594,14 @@ private fun EmptyNotificationsState(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Modal dialog inspecting all raw and parsed fields of a single captured [notification],
+ * with actions to delete the row or dismiss.
+ *
+ * @param notification The selected [WalletNotificationEntity].
+ * @param onDismiss Callback invoked when closing the dialog.
+ * @param onDelete Callback invoked when confirming deletion of this record.
+ */
 @Composable
 private fun NotificationDetailDialog(
     notification: WalletNotificationEntity,
@@ -627,6 +658,12 @@ private fun NotificationDetailDialog(
     )
 }
 
+/**
+ * Renders a stacked label/value pair inside [NotificationDetailDialog].
+ *
+ * @param label Field name caption.
+ * @param value Field value text.
+ */
 @Composable
 private fun DetailRow(label: String, value: String) {
     Column {

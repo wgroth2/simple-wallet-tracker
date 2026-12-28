@@ -15,7 +15,12 @@ import com.digiroth.simplewallettracker.data.WalletTrackerDatabase
  */
 class WalletTrackerApp : Application() {
 
-    /** Lazy singleton Room database instance. */
+    /**
+     * Singleton Room database instance.
+     *
+     * Uses Kotlin's `by lazy` property delegate so the database is created on first access
+     * rather than eagerly during cold start.
+     */
     val database: WalletTrackerDatabase by lazy {
         WalletTrackerDatabase.getInstance(this)
     }

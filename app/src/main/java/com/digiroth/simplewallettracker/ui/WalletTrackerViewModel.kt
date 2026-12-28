@@ -26,7 +26,12 @@ class WalletTrackerViewModel(
     private val dao: WalletNotificationDao
 ) : ViewModel() {
 
-    /** Reactive stream of all captured notifications ordered newest-first. */
+    /**
+     * Reactive stream of all captured notifications ordered newest-first.
+     *
+     * `.stateIn(...)` converts Room's cold `Flow` into a hot `StateFlow` that caches the
+     * latest list for Compose and stays active for 5 seconds after UI observers unsubscribe.
+     */
     val notifications: StateFlow<List<WalletNotificationEntity>> =
         dao.observeAll().stateIn(
             scope = viewModelScope,
@@ -56,8 +61,17 @@ class WalletTrackerViewModel(
 
     /**
      * Factory for constructing [WalletTrackerViewModel] with a [WalletNotificationDao].
+     *
+     * @property dao Room DAO passed to the created [WalletTrackerViewModel].
      */
     class Factory(private val dao: WalletNotificationDao) : ViewModelProvider.Factory {
+        /**
+         * Instantiates [WalletTrackerViewModel] when requested by Android's ViewModelProvider.
+         *
+         * @param modelClass Requested [ViewModel] class token.
+         * @return Newly constructed [WalletTrackerViewModel] cast to [T].
+         * @throws IllegalArgumentException If [modelClass] is not [WalletTrackerViewModel].
+         */
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             if (modelClass.isAssignableFrom(WalletTrackerViewModel::class.java)) {

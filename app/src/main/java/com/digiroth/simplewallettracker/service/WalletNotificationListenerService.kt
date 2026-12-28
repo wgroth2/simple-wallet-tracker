@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
  */
 class WalletNotificationListenerService : NotificationListenerService() {
 
+    // `SupervisorJob() + Dispatchers.IO` combines a failure-isolating job with the I/O thread pool.
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
@@ -40,13 +41,14 @@ class WalletNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
 
+        // `?: return` (Elvis early-return) exits immediately if `packageName` is null.
         val packageName = sbn.packageName ?: return
         if (!WalletNotificationParser.shouldCapturePackage(packageName, allowedPackages())) {
             return
         }
 
         val notification = sbn.notification ?: return
-        // Ignore ongoing notifications and group summaries
+        // Kotlin uses the infix `and` operator instead of `&` for bitwise flag checks.
         if (sbn.isOngoing || (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) {
             return
         }
@@ -71,6 +73,7 @@ class WalletNotificationListenerService : NotificationListenerService() {
                 text = text,
                 minTimestampMs = minWindowMs
             )
+            // `return@launch` (labeled return) exits only the coroutine lambda, not the enclosing method.
             if (duplicate != null) return@launch
 
             val parsed = WalletNotificationParser.parse(title, text)
@@ -105,6 +108,12 @@ class WalletNotificationListenerService : NotificationListenerService() {
         serviceScope.cancel()
     }
 
+    /**
+     * Returns the set of Android package names whose notifications should be recorded.
+     * Debug builds also include this app's own package so the test-notification button works.
+     *
+     * @return Allowed source package names.
+     */
     private fun allowedPackages(): Set<String> {
         return if (BuildConfig.DEBUG) {
             setOf(WalletNotificationParser.GOOGLE_WALLET_PACKAGE, BuildConfig.APPLICATION_ID)
