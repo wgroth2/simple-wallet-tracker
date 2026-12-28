@@ -1,0 +1,54 @@
+# Simple Wallet Tracker
+
+Local-first Android app that captures Google Wallet transaction notifications via Android's `NotificationListenerService`, displays them in a scrollable table, and exports them to an Excel-compatible CSV file.
+
+- **Author:** Bill Roth (with Antigravity)
+- **Date:** 2026-12-28
+- **License:** BSD 3-Clause (Copyright (c) 2026 Bill Roth)
+- **Application ID:** `com.billroth.simplewallettracker`
+
+## Features
+
+1. **Android `NotificationListenerService`:** Captures Google Wallet (`com.google.android.apps.walletnfcrel`) notifications locally into Room SQLite, storing both raw notification text and best-effort parsed merchant/amount/currency fields with deduplication.
+2. **Scrollable Table UI:** Jetpack Compose Material 3 table displaying Date/Time, Merchant, Amount, and Details (newest-first), with row detail inspection, row deletion, and clear-all confirmation.
+3. **Excel-Compatible CSV Export:** Exports via Storage Access Framework (`ACTION_CREATE_DOCUMENT`) or Share Sheet (`FileProvider`) with a timestamped filename (`wallet-transactions-YYYYMMDD-HHMMSS.csv`), RFC 4180 escaping, and UTF-8 BOM.
+4. **i18n-Ready:** All user-facing strings live in `app/src/main/res/values/strings.xml`.
+5. **Google Play Ready:** Signed `.aab` release configuration, R8 minification, zero `INTERNET` / `QUERY_ALL_PACKAGES` permissions, and prominent in-app Notification Access disclosure.
+
+## Opening & Testing in Android Studio
+
+1. Open Android Studio and choose **File → Open** → `~/code/simple-wallet-tracker`.
+2. Let Gradle sync complete.
+3. Run the `app` configuration on an Android Emulator or physical Android device (API 26+).
+4. Tap **Enable Access**, review the disclosure, and enable **Simple Wallet Tracker** under Notification Access.
+5. In Debug builds, tap **Send Test Notification** to test the full `NotificationListenerService` → Room → Table → CSV flow without making a real tap-to-pay purchase.
+
+## CLI Build & Test Commands
+
+```bash
+# Run local JVM unit tests (parser + CSV exporter)
+./gradlew testDebugUnitTest
+
+# Build debug APK
+./gradlew assembleDebug
+
+# Run instrumented tests on a connected emulator or device (Room DAO + Compose UI)
+./gradlew connectedDebugAndroidTest
+
+# Run Android Lint (including i18n HardcodedText checks)
+./gradlew lintDebug
+
+# Build signed release Android App Bundle (.aab) for Google Play
+./gradlew bundleRelease
+```
+
+## Release Signing (Google Play)
+
+Create an untracked `keystore.properties` in the project root (or set `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` environment variables):
+
+```properties
+storeFile=/path/to/upload-keystore.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
