@@ -20,6 +20,15 @@ val keystoreProperties = Properties().apply {
     }
 }
 
+val buildNumberFile: File = rootProject.file("build_number.properties")
+val currentBuildNumber: Int = if (buildNumberFile.exists()) {
+    val props = Properties()
+    buildNumberFile.bufferedReader().use { props.load(it) }
+    props.getProperty("build_number", "1").toIntOrNull() ?: 1
+} else {
+    1
+}
+
 android {
     namespace = "com.digiroth.simplewallettracker"
     compileSdk = 36
@@ -30,6 +39,9 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
+
+        buildConfigField("long", "BUILD_TIME_EPOCH_MILLIS", "${System.currentTimeMillis()}L")
+        buildConfigField("int", "BUILD_NUMBER", "$currentBuildNumber")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -126,4 +138,18 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+// Automatically increments build_number.properties monotonically after each build
+tasks.configureEach {
+    if (name == "generateDebugBuildConfig" || name == "generateReleaseBuildConfig") {
+        doLast {
+            val props = Properties()
+            val nextNumber = currentBuildNumber + 1
+            props.setProperty("build_number", nextNumber.toString())
+            buildNumberFile.bufferedWriter().use {
+                props.store(it, "Monotonically incrementing build number")
+            }
+        }
+    }
 }

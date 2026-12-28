@@ -94,4 +94,28 @@ class WalletTrackerScreenTest {
         composeRule.onNodeWithTag("export_csv_button").performClick()
         assertEquals(1, exportClicks)
     }
+
+    @Test
+    fun aboutButton_opensAboutDialogWithBuildInfo() {
+        composeRule.setContent {
+            SimpleWalletTrackerTheme {
+                WalletTrackerScreen(
+                    notifications = emptyList(),
+                    isListenerEnabled = true,
+                    showDebugTestAction = false,
+                    snackbarHostState = SnackbarHostState(),
+                    onOpenListenerSettings = {},
+                    onExportCsv = {},
+                    onShareCsv = {},
+                    onDeleteNotification = {},
+                    onClearAll = {},
+                    onSendTestNotification = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("about_button").performClick()
+        composeRule.onNodeWithTag("about_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("about_build_info").assertIsDisplayed()
+    }
 }

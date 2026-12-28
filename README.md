@@ -14,6 +14,7 @@ Local-first Android app that captures Google Wallet transaction notifications vi
 3. **Excel-Compatible CSV Export:** Exports via Storage Access Framework (`ACTION_CREATE_DOCUMENT`) or Share Sheet (`FileProvider`) with a timestamped filename (`wallet-transactions-YYYYMMDD-HHMMSS.csv`), RFC 4180 escaping, and UTF-8 BOM.
 4. **i18n-Ready:** All user-facing strings live in `app/src/main/res/values/strings.xml`.
 5. **Google Play Ready:** Signed `.aab` release configuration, R8 minification, zero `INTERNET` / `QUERY_ALL_PACKAGES` permissions, and prominent in-app Notification Access disclosure.
+6. **About Dialog:** Top-bar Info button opens a Material 3 About dialog showing the app icon, version, developer attribution, auto-incrementing build number (`build_number.properties`) & build timestamp, and BSD 3-Clause license.
 
 ## Opening & Testing in Android Studio
 

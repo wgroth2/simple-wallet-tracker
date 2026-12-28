@@ -7,6 +7,7 @@
 
 package com.digiroth.simplewallettracker.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -52,14 +55,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
+import com.digiroth.simplewallettracker.BuildConfig
 import com.digiroth.simplewallettracker.R
 import com.digiroth.simplewallettracker.data.WalletNotificationEntity
+import com.digiroth.simplewallettracker.util.BuildInfo
 import java.text.NumberFormat
 import java.time.Instant
 import java.time.ZoneId
@@ -100,6 +109,7 @@ fun WalletTrackerScreen(
     var selectedNotification by remember { mutableStateOf<WalletNotificationEntity?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showDisclosureDialog by remember { mutableStateOf(false) }
+    var showAboutDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -134,6 +144,15 @@ fun WalletTrackerScreen(
                                 contentDescription = stringResource(R.string.cd_clear_all)
                             )
                         }
+                    }
+                    IconButton(
+                        onClick = { showAboutDialog = true },
+                        modifier = Modifier.testTag("about_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Info,
+                            contentDescription = stringResource(R.string.cd_about)
+                        )
                     }
                 }
             )
@@ -247,6 +266,98 @@ fun WalletTrackerScreen(
             }
         )
     }
+
+    if (showAboutDialog) {
+        AboutDialog(onDismiss = { showAboutDialog = false })
+    }
+}
+
+/** Pixel dimensions the adaptive launcher icon is rasterized to for display in [AboutDialog]. */
+private const val ABOUT_ICON_SIZE_PX = 192
+
+/**
+ * Material 3 About dialog displaying the app icon, version, developer attribution,
+ * build timestamp and sequence number, and BSD 3-Clause license notice.
+ *
+ * @param onDismiss Callback invoked when the dialog is dismissed.
+ */
+@Composable
+private fun AboutDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val appIconBitmap = remember(context) {
+        runCatching {
+            context.packageManager.getApplicationIcon(context.packageName)
+                .toBitmap(width = ABOUT_ICON_SIZE_PX, height = ABOUT_ICON_SIZE_PX)
+                .asImageBitmap()
+        }.getOrNull()
+    }
+    val formattedBuildTimestamp = remember { BuildInfo.formatBuildTimestamp() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("about_dialog"),
+        icon = {
+            if (appIconBitmap != null) {
+                Image(
+                    bitmap = appIconBitmap,
+                    contentDescription = null,
+                    modifier = Modifier.size(56.dp)
+                )
+            }
+        },
+        title = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.about_version_format, BuildConfig.VERSION_NAME),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = stringResource(R.string.about_author),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stringResource(
+                        R.string.about_build_format,
+                        formattedBuildTimestamp,
+                        BuildConfig.BUILD_NUMBER
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("about_build_info")
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.about_license),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_close))
+            }
+        }
+    )
 }
 
 /**

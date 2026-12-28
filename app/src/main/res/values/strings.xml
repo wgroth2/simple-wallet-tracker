@@ -68,7 +68,14 @@
     <string name="test_notification_sample_title">Blue Bottle Coffee</string>
     <string name="test_notification_sample_text">$6.75 with Visa •••• 4242</string>
 
+    <!-- About dialog -->
+    <string name="about_version_format">v%1$s</string>
+    <string name="about_author">Developed by Bill Roth</string>
+    <string name="about_build_format">Build: %1$s (#%2$d)</string>
+    <string name="about_license">Licensed under BSD 3-Clause</string>
+
     <!-- Content descriptions -->
+    <string name="cd_about">About Simple Wallet Tracker</string>
     <string name="cd_export_csv">Export notifications to CSV file</string>
     <string name="cd_share_csv">Share notifications CSV</string>
     <string name="cd_clear_all">Clear all notifications</string>
