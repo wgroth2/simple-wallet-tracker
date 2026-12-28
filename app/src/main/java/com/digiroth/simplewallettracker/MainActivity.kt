@@ -239,6 +239,7 @@ class MainActivity : ComponentActivity() {
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle(getString(R.string.test_notification_sample_title))
             .setContentText(getString(R.string.test_notification_sample_text, amountText))
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
             .build()
 

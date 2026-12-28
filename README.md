@@ -53,3 +53,13 @@ storePassword=...
 keyAlias=...
 keyPassword=...
 ```
+
+## Android 15+ Note ("Sensitive notification content hidden")
+
+Android 15 introduced automatic OTP/sensitive-notification redaction for third-party `NotificationListenerService` apps when a notification contains a 4-digit number (such as a card's last 4 digits). If real Google Wallet notifications appear as `"Sensitive notification content hidden"`:
+
+- **Device setting:** Turn off **Settings → Notifications → Enhanced notifications**.
+- **ADB (for testing/personal devices):**
+  ```bash
+  adb shell cmd appops set --user 0 com.digiroth.simplewallettracker RECEIVE_SENSITIVE_NOTIFICATIONS allow
+  ```
