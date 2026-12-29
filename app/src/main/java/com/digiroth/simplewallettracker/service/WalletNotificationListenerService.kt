@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import com.digiroth.simplewallettracker.BuildConfig
+import com.digiroth.simplewallettracker.data.WalletNotificationDao
 import com.digiroth.simplewallettracker.data.WalletNotificationEntity
 import com.digiroth.simplewallettracker.data.WalletTrackerDatabase
 import com.digiroth.simplewallettracker.parser.WalletNotificationParser
@@ -33,8 +34,10 @@ class WalletNotificationListenerService : NotificationListenerService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
-     * Handles newly posted Android notifications, filtering for Google Wallet (and, in
-     * debug builds only, this app's own test notifications).
+     * Handles newly posted Android notifications, capturing Google Wallet receipts
+     * (`com.google.android.apps.walletnfcrel`), filtered Google Play Services Tap & Pay
+     * notifications (`com.google.android.gms`), and—in debug builds only—this app's own
+     * test notifications.
      *
      * @param sbn The [StatusBarNotification] delivered by the Android system.
      */
@@ -43,53 +46,111 @@ class WalletNotificationListenerService : NotificationListenerService() {
 
         // `?: return` (Elvis early-return) exits immediately if `packageName` is null.
         val packageName = sbn.packageName ?: return
-        if (!WalletNotificationParser.shouldCapturePackage(packageName, allowedPackages())) {
-            return
-        }
-
         val notification = sbn.notification ?: return
         // Kotlin uses the infix `and` operator instead of `&` for bitwise flag checks.
-        if (sbn.isOngoing || (notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0) {
+        if (sbn.isOngoing || ((notification.flags and Notification.FLAG_GROUP_SUMMARY) != 0)) {
             return
         }
 
         val extras = notification.extras ?: return
+        val channelId = notification.channelId
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()?.trim()
         val shortText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim()
         val text = if (!bigText.isNullOrBlank()) bigText else shortText.orEmpty()
-
-        if (title.isBlank() && text.isBlank()) return
-
         val postTime = if (sbn.postTime > 0L) sbn.postTime else System.currentTimeMillis()
+
+        if (title.isBlank() && text.isBlank()) {
+            recordDebugObservation(
+                timestampMs = postTime,
+                packageName = packageName,
+                channelId = channelId,
+                title = title,
+                text = text,
+                captured = false,
+                statusReason = "Empty title and text"
+            )
+            return
+        }
+
+        val directAllowed = allowedPackages()
+        val shouldCapture = WalletNotificationParser.shouldCaptureNotification(
+            packageName = packageName,
+            channelId = channelId,
+            title = title,
+            text = text,
+            directAllowedPackages = directAllowed
+        )
+
+        val reason = when (packageName) {
+            in directAllowed -> "Direct allowlist match"
+            WalletNotificationParser.GOOGLE_PLAY_SERVICES_PACKAGE ->
+                if (shouldCapture) "GMS Tap & Pay match" else "GMS non-payment ignored"
+            else -> "Package not in allowlist"
+        }
+
+        recordDebugObservation(
+            timestampMs = postTime,
+            packageName = packageName,
+            channelId = channelId,
+            title = title,
+            text = text,
+            captured = shouldCapture,
+            statusReason = reason
+        )
+
+        if (!shouldCapture) return
+
         val key = sbn.key ?: "$packageName:$postTime"
 
         serviceScope.launch {
             val dao = WalletTrackerDatabase.getInstance(applicationContext).walletNotificationDao()
-            val minWindowMs = postTime - WalletNotificationParser.DEFAULT_DEDUP_WINDOW_MS
-            val duplicate = dao.findRecentDuplicate(
-                notificationKey = key,
-                title = title,
-                text = text,
-                minTimestampMs = minWindowMs
-            )
-            // `return@launch` (labeled return) exits only the coroutine lambda, not the enclosing method.
-            if (duplicate != null) return@launch
-
-            val parsed = WalletNotificationParser.parse(title, text)
-            val entity = WalletNotificationEntity(
-                timestampMs = postTime,
-                timestampIso = WalletNotificationParser.formatIsoTimestamp(postTime),
+            processIncomingNotification(
                 packageName = packageName,
+                channelId = channelId,
                 title = title,
                 text = text,
-                parsedMerchant = parsed.merchant,
-                parsedAmount = parsed.amount,
-                currency = parsed.currency,
-                notificationKey = key
+                postTimeMs = postTime,
+                notificationKey = key,
+                directAllowedPackages = directAllowed,
+                dao = dao
             )
-            dao.insert(entity)
         }
+    }
+
+    /**
+     * Records a notification observation into [DebugNotificationLog] when running a debug build.
+     * Strict no-op in release builds.
+     *
+     * @param timestampMs Notification post timestamp in epoch milliseconds.
+     * @param packageName Source Android package name.
+     * @param channelId Notification channel identifier, if any.
+     * @param title Trimmed notification title.
+     * @param text Trimmed notification body text.
+     * @param captured Whether the notification matched capture rules.
+     * @param statusReason Diagnostic explanation of why it was captured or skipped.
+     */
+    private fun recordDebugObservation(
+        timestampMs: Long,
+        packageName: String,
+        channelId: String?,
+        title: String,
+        text: String,
+        captured: Boolean,
+        statusReason: String
+    ) {
+        if (!BuildConfig.DEBUG) return
+        DebugNotificationLog.record(
+            ObservedNotification(
+                timestampMs = timestampMs,
+                packageName = packageName,
+                channelId = channelId,
+                title = title,
+                text = text,
+                captured = captured,
+                statusReason = statusReason
+            )
+        )
     }
 
     /**
@@ -123,6 +184,70 @@ class WalletNotificationListenerService : NotificationListenerService() {
     }
 
     companion object {
+        /**
+         * Processes a single extracted notification payload through package/channel filtering,
+         * duplicate detection, transaction parsing, and persistence into [dao].
+         *
+         * Extracted as a testable helper so JVM and instrumented tests can simulate real
+         * NFC tap-to-pay notifications end-to-end without Android framework stubs.
+         *
+         * @param packageName Source Android package name (e.g., `com.google.android.apps.walletnfcrel`).
+         * @param channelId Notification channel ID, or `null` if unavailable.
+         * @param title Trimmed notification title (typically the merchant name).
+         * @param text Trimmed notification body text (typically amount and card details).
+         * @param postTimeMs Notification post timestamp in epoch milliseconds.
+         * @param notificationKey Unique Android notification key for deduplication.
+         * @param directAllowedPackages Packages allowed unconditionally (defaults to Google Wallet).
+         * @param dao Room DAO used to check for recent duplicates and persist captured rows.
+         * @return The inserted [WalletNotificationEntity], or `null` if filtered out or deduplicated.
+         */
+        internal suspend fun processIncomingNotification(
+            packageName: String,
+            channelId: String?,
+            title: String,
+            text: String,
+            postTimeMs: Long,
+            notificationKey: String,
+            directAllowedPackages: Set<String> = setOf(WalletNotificationParser.GOOGLE_WALLET_PACKAGE),
+            dao: WalletNotificationDao
+        ): WalletNotificationEntity? {
+            if (title.isBlank() && text.isBlank()) return null
+            if (!WalletNotificationParser.shouldCaptureNotification(
+                    packageName = packageName,
+                    channelId = channelId,
+                    title = title,
+                    text = text,
+                    directAllowedPackages = directAllowedPackages
+                )
+            ) {
+                return null
+            }
+
+            val minWindowMs = postTimeMs - WalletNotificationParser.DEFAULT_DEDUP_WINDOW_MS
+            val duplicate = dao.findRecentDuplicate(
+                notificationKey = notificationKey,
+                title = title,
+                text = text,
+                minTimestampMs = minWindowMs
+            )
+            if (duplicate != null) return null
+
+            val parsed = WalletNotificationParser.parse(title, text)
+            val entity = WalletNotificationEntity(
+                timestampMs = postTimeMs,
+                timestampIso = WalletNotificationParser.formatIsoTimestamp(postTimeMs),
+                packageName = packageName,
+                title = title,
+                text = text,
+                parsedMerchant = parsed.merchant,
+                parsedAmount = parsed.amount,
+                currency = parsed.currency,
+                notificationKey = notificationKey
+            )
+            val insertedId = dao.insert(entity)
+            return entity.copy(id = insertedId)
+        }
+
         /**
          * Checks whether the user has granted Notification Access to this service in
          * Android Settings.

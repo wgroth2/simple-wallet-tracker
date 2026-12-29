@@ -9,12 +9,13 @@ package com.digiroth.simplewallettracker.ui
 
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.digiroth.simplewallettracker.data.WalletNotificationEntity
+import com.digiroth.simplewallettracker.service.ObservedNotification
 import com.digiroth.simplewallettracker.ui.theme.SimpleWalletTrackerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -52,6 +53,7 @@ class WalletTrackerScreenTest {
         composeRule.onNodeWithTag("empty_state").assertIsDisplayed()
         composeRule.onNodeWithTag("enable_access_button").assertIsDisplayed()
         composeRule.onNodeWithTag("send_test_notification_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("inspect_notifications_button").assertIsDisplayed()
     }
 
     @Test
@@ -121,6 +123,49 @@ class WalletTrackerScreenTest {
 
         composeRule.onNodeWithTag("empty_state").assertIsDisplayed()
         composeRule.onNodeWithTag("send_test_notification_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("inspect_notifications_button").assertDoesNotExist()
+    }
+
+    /**
+     * Verifies that in debug mode, tapping the Inspect button opens the debug notification
+     * inspector dialog displaying observed package and channel details.
+     */
+    @Test
+    fun debugBuild_inspectButtonOpensObservedNotificationDialog() {
+        val observed = listOf(
+            ObservedNotification(
+                timestampMs = 1_798_416_000_000L,
+                packageName = "com.google.android.gms",
+                channelId = "com.google.android.gms.tapandpay",
+                title = "Blue Bottle Coffee",
+                text = "$6.75 with Visa",
+                captured = true,
+                statusReason = "GMS Tap & Pay match"
+            )
+        )
+
+        composeRule.setContent {
+            SimpleWalletTrackerTheme {
+                WalletTrackerScreen(
+                    notifications = emptyList(),
+                    isListenerEnabled = true,
+                    showDebugTestAction = true,
+                    snackbarHostState = SnackbarHostState(),
+                    onOpenListenerSettings = {},
+                    onExportCsv = {},
+                    onShareCsv = {},
+                    onDeleteNotification = {},
+                    onClearAll = {},
+                    onSendTestNotification = {},
+                    observedDebugNotifications = observed
+                )
+            }
+        }
+
+        composeRule.onNodeWithTag("inspect_notifications_button").performClick()
+        composeRule.onNodeWithTag("debug_inspector_dialog").assertIsDisplayed()
+        composeRule.onNodeWithText("Package: com.google.android.gms").assertIsDisplayed()
+        composeRule.onNodeWithText("Channel: com.google.android.gms.tapandpay").assertIsDisplayed()
     }
 
     @Test

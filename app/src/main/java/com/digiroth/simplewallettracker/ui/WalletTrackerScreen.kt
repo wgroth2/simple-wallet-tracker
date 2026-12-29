@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,6 +69,7 @@ import androidx.core.graphics.drawable.toBitmap
 import com.digiroth.simplewallettracker.BuildConfig
 import com.digiroth.simplewallettracker.R
 import com.digiroth.simplewallettracker.data.WalletNotificationEntity
+import com.digiroth.simplewallettracker.service.ObservedNotification
 import com.digiroth.simplewallettracker.util.BuildInfo
 import java.text.NumberFormat
 import java.time.Instant
@@ -91,6 +93,8 @@ import java.util.Locale
  * @param onDeleteNotification Callback to delete a single notification by row ID.
  * @param onClearAll Callback to delete all notifications.
  * @param onSendTestNotification Callback to post a debug test notification.
+ * @param observedDebugNotifications Recent notifications observed by the listener (debug builds only).
+ * @param onClearDebugLog Callback to clear the in-memory debug notification inspector log.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,13 +108,16 @@ fun WalletTrackerScreen(
     onShareCsv: () -> Unit,
     onDeleteNotification: (Long) -> Unit,
     onClearAll: () -> Unit,
-    onSendTestNotification: () -> Unit
+    onSendTestNotification: () -> Unit,
+    observedDebugNotifications: List<ObservedNotification> = emptyList(),
+    onClearDebugLog: () -> Unit = {}
 ) {
     // `remember { mutableStateOf(...) }` keeps UI dialog state across Compose recompositions.
     var selectedNotification by remember { mutableStateOf<WalletNotificationEntity?>(null) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     var showDisclosureDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
+    var showDebugInspectorDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -174,13 +181,34 @@ fun WalletTrackerScreen(
 
             if (showDebugTestAction) {
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onSendTestNotification,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("send_test_notification_button")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(text = stringResource(R.string.action_send_test_notification))
+                    OutlinedButton(
+                        onClick = onSendTestNotification,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("send_test_notification_button")
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_send_test_notification),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { showDebugInspectorDialog = true },
+                        modifier = Modifier.testTag("inspect_notifications_button")
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.action_inspect_notifications,
+                                observedDebugNotifications.size
+                            ),
+                            maxLines = 1
+                        )
+                    }
                 }
             }
 
@@ -233,9 +261,10 @@ fun WalletTrackerScreen(
             title = { Text(text = stringResource(R.string.clear_dialog_title)) },
             text = {
                 Text(
-                    text = stringResource(
-                        R.string.clear_dialog_body,
-                        notifications.size
+                    text = pluralStringResource(
+                        id = R.plurals.clear_dialog_body,
+                        count = notifications.size,
+                        notifications.size,
                     )
                 )
             },
@@ -271,6 +300,149 @@ fun WalletTrackerScreen(
     if (showAboutDialog) {
         AboutDialog(onDismiss = { showAboutDialog = false })
     }
+
+    if (showDebugTestAction && showDebugInspectorDialog) {
+        DebugNotificationInspectorDialog(
+            entries = observedDebugNotifications,
+            onClear = onClearDebugLog,
+            onDismiss = { showDebugInspectorDialog = false }
+        )
+    }
+}
+
+/**
+ * Debug-only dialog listing recent notifications observed by `WalletNotificationListenerService`
+ * along with their exact Android package name, notification channel ID, and capture/skip status.
+ *
+ * @param entries Observed notification entries ordered newest-first.
+ * @param onClear Callback to clear the in-memory debug log.
+ * @param onDismiss Callback invoked when the dialog is dismissed.
+ */
+@Composable
+private fun DebugNotificationInspectorDialog(
+    entries: List<ObservedNotification>,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val placeholder = stringResource(R.string.placeholder_empty_value)
+
+    AlertDialog(
+        modifier = Modifier.testTag("debug_inspector_dialog"),
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.debug_inspector_title)) },
+        text = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.debug_inspector_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                if (entries.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.debug_inspector_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 360.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(entries) { entry ->
+                            Card(
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            text = if (entry.captured) {
+                                                stringResource(R.string.debug_inspector_status_captured)
+                                            } else {
+                                                stringResource(R.string.debug_inspector_status_skipped)
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (entry.captured) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.error
+                                            }
+                                        )
+                                        Text(
+                                            text = formatLocalDateTime(entry.timestampMs),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Text(
+                                        text = entry.statusReason,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.debug_inspector_pkg_format,
+                                            entry.packageName
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.debug_inspector_channel_format,
+                                            entry.channelId?.ifBlank { placeholder } ?: placeholder
+                                        ),
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    if (entry.title.isNotBlank()) {
+                                        Text(
+                                            text = entry.title,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    if (entry.text.isNotBlank()) {
+                                        Text(
+                                            text = entry.text,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.action_close))
+            }
+        },
+        dismissButton = {
+            if (entries.isNotEmpty()) {
+                TextButton(onClick = onClear) {
+                    Text(text = stringResource(R.string.action_clear_log))
+                }
+            }
+        }
+    )
 }
 
 /** Pixel dimensions the adaptive launcher icon is rasterized to for display in [AboutDialog]. */
@@ -301,11 +473,11 @@ private fun AboutDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag("about_dialog"),
         icon = {
-            if (appIconBitmap != null) {
+            appIconBitmap?.let { bitmap ->
                 Image(
-                    bitmap = appIconBitmap,
+                    bitmap = bitmap,
                     contentDescription = null,
-                    modifier = Modifier.size(56.dp)
+                    modifier = Modifier.size(56.dp),
                 )
             }
         },

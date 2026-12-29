@@ -11,6 +11,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.digiroth.simplewallettracker.parser.WalletNotificationParser
+import com.digiroth.simplewallettracker.service.WalletNotificationListenerService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -89,6 +91,46 @@ class WalletNotificationDaoTest {
 
         dao.clearAll()
         assertEquals(0, dao.getAll().size)
+    }
+
+    /**
+     * Simulates a real Chase Visa NFC tap-to-pay notification processed into an in-memory
+     * Room SQLite database and verifies persistence, parsed columns, and duplicate suppression.
+     */
+    @Test
+    fun simulateChaseVisaNfcTap_persistsToRoomAndDeduplicatesReplay() = runTest {
+        val tapTimeMs = 1_798_489_628_005L
+        val key = "0|com.google.android.apps.walletnfcrel|1001|1436076867|10369"
+
+        val inserted = WalletNotificationListenerService.processIncomingNotification(
+            packageName = WalletNotificationParser.GOOGLE_WALLET_PACKAGE,
+            channelId = "tapandpay.transactions.low",
+            title = "SP MAKING WAVES USA",
+            text = "$37.45 with Chase Marriott Premier Visa ••1972",
+            postTimeMs = tapTimeMs,
+            notificationKey = key,
+            dao = dao
+        )
+        assertNotNull(inserted)
+
+        // Immediate replay within dedup window must not create a second Room row
+        val duplicate = WalletNotificationListenerService.processIncomingNotification(
+            packageName = WalletNotificationParser.GOOGLE_WALLET_PACKAGE,
+            channelId = "tapandpay.transactions.low",
+            title = "SP MAKING WAVES USA",
+            text = "$37.45 with Chase Marriott Premier Visa ••1972",
+            postTimeMs = tapTimeMs + 4_000L,
+            notificationKey = key,
+            dao = dao
+        )
+        assertNull(duplicate)
+
+        val rows = dao.observeAll().first()
+        assertEquals(1, rows.size)
+        assertEquals("SP MAKING WAVES USA", rows[0].parsedMerchant)
+        assertEquals(37.45, rows[0].parsedAmount!!, 0.001)
+        assertEquals("USD", rows[0].currency)
+        assertEquals("$37.45 with Chase Marriott Premier Visa ••1972", rows[0].text)
     }
 
     private fun sampleEntity(

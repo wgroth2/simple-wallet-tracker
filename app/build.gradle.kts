@@ -31,17 +31,21 @@ val currentBuildNumber: Int = if (buildNumberFile.exists()) {
 
 android {
     namespace = "com.digiroth.simplewallettracker"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.digiroth.simplewallettracker"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
 
         buildConfigField("long", "BUILD_TIME_EPOCH_MILLIS", "${System.currentTimeMillis()}L")
-        buildConfigField("int", "BUILD_NUMBER", "$currentBuildNumber")
+        buildConfigField("int", "BUILD_NUMBER", currentBuildNumber.toString())
         buildConfigField("boolean", "SHOW_TEST_BUTTON", "false")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -148,7 +152,7 @@ dependencies {
 
 // Automatically increments build_number.properties monotonically after each build
 tasks.configureEach {
-    if (name == "generateDebugBuildConfig" || name == "generateReleaseBuildConfig") {
+    if ((name == "generateDebugBuildConfig") || (name == "generateReleaseBuildConfig")) {
         doLast {
             val props = Properties()
             val nextNumber = currentBuildNumber + 1

@@ -137,4 +137,89 @@ class WalletNotificationParserTest {
     fun formatIsoTimestamp_formatsUtcIso8601() {
         assertEquals("2026-12-28T00:00:00Z", WalletNotificationParser.formatIsoTimestamp(1_798_416_000_000L))
     }
+
+    /**
+     * Verifies GMS notification channel matching catches Tap & Pay / Wallet channels
+     * while excluding unrelated Google Play Services channels such as Play Protect or Find My Device.
+     */
+    @Test
+    fun isGmsPaymentChannel_matchesTapAndPayAndWallet_rejectsUnrelatedChannels() {
+        assertTrue(WalletNotificationParser.isGmsPaymentChannel("com.google.android.gms.tapandpay"))
+        assertTrue(WalletNotificationParser.isGmsPaymentChannel("tap_and_pay_transactions"))
+        assertTrue(WalletNotificationParser.isGmsPaymentChannel("com.google.android.gms.wallet.default"))
+        assertTrue(WalletNotificationParser.isGmsPaymentChannel("com.google.android.gms.pay.notifications"))
+        assertTrue(WalletNotificationParser.isGmsPaymentChannel("nfc_payment_alerts"))
+
+        assertFalse(WalletNotificationParser.isGmsPaymentChannel(null))
+        assertFalse(WalletNotificationParser.isGmsPaymentChannel(""))
+        assertFalse(WalletNotificationParser.isGmsPaymentChannel("com.google.android.gms.play.protect"))
+        assertFalse(WalletNotificationParser.isGmsPaymentChannel("com.google.android.gms.findmydevice"))
+        assertFalse(WalletNotificationParser.isGmsPaymentChannel("com.google.android.gms.nearby.sharing"))
+        assertFalse(WalletNotificationParser.isGmsPaymentChannel("com.google.android.gms.cast"))
+    }
+
+    /**
+     * Verifies GMS Tap & Pay capture accepts both channel-matched receipts (even when redacted)
+     * and content-matched receipts, while rejecting unrelated GMS system notifications and other apps.
+     */
+    @Test
+    fun shouldCaptureNotification_handlesWalletGmsTapAndPayAndRejectsNoise() {
+        // Direct Google Wallet package
+        assertTrue(
+            WalletNotificationParser.shouldCaptureNotification(
+                packageName = WalletNotificationParser.GOOGLE_WALLET_PACKAGE,
+                channelId = "default",
+                title = "Blue Bottle Coffee",
+                text = "$6.75 with Visa"
+            )
+        )
+
+        // GMS Tap & Pay channel (even if Android 15 redacts body text)
+        assertTrue(
+            WalletNotificationParser.shouldCaptureNotification(
+                packageName = WalletNotificationParser.GOOGLE_PLAY_SERVICES_PACKAGE,
+                channelId = "com.google.android.gms.tapandpay",
+                title = "Google Wallet",
+                text = "Sensitive notification content hidden"
+            )
+        )
+
+        // GMS with unknown channel ID but unmistakable payment amount + card text
+        assertTrue(
+            WalletNotificationParser.shouldCaptureNotification(
+                packageName = WalletNotificationParser.GOOGLE_PLAY_SERVICES_PACKAGE,
+                channelId = "misc_channel",
+                title = "Trader Joe's",
+                text = "$18.42 with Visa •••• 1234"
+            )
+        )
+
+        // Unrelated GMS system notifications must be ignored
+        assertFalse(
+            WalletNotificationParser.shouldCaptureNotification(
+                packageName = WalletNotificationParser.GOOGLE_PLAY_SERVICES_PACKAGE,
+                channelId = "com.google.android.gms.play.protect",
+                title = "Google Play Protect",
+                text = "No harmful apps found"
+            )
+        )
+        assertFalse(
+            WalletNotificationParser.shouldCaptureNotification(
+                packageName = WalletNotificationParser.GOOGLE_PLAY_SERVICES_PACKAGE,
+                channelId = "com.google.android.gms.backup",
+                title = "Google One storage almost full",
+                text = "Upgrade for $1.99/mo"
+            )
+        )
+
+        // Unrelated third-party app with payment text must not be captured
+        assertFalse(
+            WalletNotificationParser.shouldCaptureNotification(
+                packageName = "com.example.messaging",
+                channelId = "tapandpay",
+                title = "Mom",
+                text = "Paid $20.00 with Visa"
+            )
+        )
+    }
 }

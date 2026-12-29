@@ -36,27 +36,40 @@ object WalletNotificationParser {
     /** Default Google Wallet Android package name. */
     const val GOOGLE_WALLET_PACKAGE = "com.google.android.apps.walletnfcrel"
 
+    /** Google Play Services package name, which posts NFC Tap & Pay receipts on many devices. */
+    const val GOOGLE_PLAY_SERVICES_PACKAGE = "com.google.android.gms"
+
     /** Default deduplication window (60 seconds) for repeated notification updates. */
     const val DEFAULT_DEDUP_WINDOW_MS = 60_000L
 
+    private val gmsPaymentChannelRegex = Regex(
+        """(tap[_-]?and[_-]?pay|wallet|payment|nfc[_-]?pay|card[_-]?transaction|pay[_-]notification|(^|[._-])pay($|[._-]))""",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val gmsPaymentKeywordRegex = Regex(
+        """\b(visa|mastercard|amex|american express|discover|debit|credit|card|paid|spent|charged|purchased?|wallet|google pay|tap to pay|contactless|receipt|ending in)\b|•{2,4}\s*\d{4}|\*{2,4}\s*\d{4}|••••|\*{4}""",
+        RegexOption.IGNORE_CASE,
+    )
+
     // Triple-quoted `"""..."""` raw strings avoid double-escaping backslashes in regular expressions.
     private val symbolAmountRegex = Regex(
-        """(US\$|CA\$|AU\$|[\$€£¥₹])\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)"""
+        """(US\$|CA\$|AU\$|[$€£¥₹])\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)""",
     )
 
     private val isoPrefixAmountRegex = Regex(
         """\b(USD|EUR|GBP|CAD|AUD|JPY|CHF|MXN)\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\b""",
-        RegexOption.IGNORE_CASE
+        RegexOption.IGNORE_CASE,
     )
 
     private val isoSuffixAmountRegex = Regex(
         """\b([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)\s*(USD|EUR|GBP|CAD|AUD|JPY|CHF|MXN)\b""",
-        RegexOption.IGNORE_CASE
+        RegexOption.IGNORE_CASE,
     )
 
     private val paidAtMerchantRegex = Regex(
-        """(?:paid|spent|charged|purchase(?:d)?)\s+.*?\s+(?:at|to)\s+(.+)""",
-        RegexOption.IGNORE_CASE
+        """(?:paid|spent|charged|purchased?)\s+.*?\s+(?:at|to)\s+(.+)""",
+        RegexOption.IGNORE_CASE,
     )
 
     // `to` is an infix function that constructs a `Pair(key, value)` entry for `mapOf`.
@@ -100,7 +113,7 @@ object WalletNotificationParser {
      * Checks whether a notification from [packageName] should be recorded.
      *
      * @param packageName Source Android package name of the posted notification.
-     * @param allowedPackages Set of allowed package names to capture.
+     * @param allowedPackages Set of allowed package names to capture unconditionally.
      * @return `true` if [packageName] is in [allowedPackages].
      */
     fun shouldCapturePackage(
@@ -109,6 +122,61 @@ object WalletNotificationParser {
     ): Boolean {
         // `in` checks set membership (equivalent to `allowedPackages.contains(packageName)`).
         return packageName in allowedPackages
+    }
+
+    /**
+     * Determines whether an incoming notification should be captured as a wallet transaction.
+     *
+     * Notifications from [directAllowedPackages] (such as Google Wallet) are captured directly.
+     * Notifications from [GOOGLE_PLAY_SERVICES_PACKAGE] (`com.google.android.gms`) are captured
+     * only when their notification channel or content indicates an NFC Tap & Pay / Wallet
+     * transaction, avoiding unrelated system notifications.
+     *
+     * @param packageName Source Android package name of the posted notification.
+     * @param channelId Notification channel ID, or `null` if unavailable.
+     * @param title Trimmed notification title.
+     * @param text Trimmed notification body text.
+     * @param directAllowedPackages Packages whose notifications are captured without content filtering.
+     * @return `true` if the notification should be persisted to local storage.
+     */
+    fun shouldCaptureNotification(
+        packageName: String,
+        channelId: String?,
+        title: String,
+        text: String,
+        directAllowedPackages: Set<String> = setOf(GOOGLE_WALLET_PACKAGE)
+    ): Boolean {
+        if (packageName in directAllowedPackages) return true
+        if (packageName == GOOGLE_PLAY_SERVICES_PACKAGE) {
+            return isGmsPaymentChannel(channelId) || looksLikeGmsPaymentNotification(title, text)
+        }
+        return false
+    }
+
+    /**
+     * Checks whether a `com.google.android.gms` notification [channelId] belongs to Tap & Pay
+     * or Google Wallet payments (while excluding non-payment channels such as Play Protect).
+     *
+     * @param channelId Android notification channel identifier.
+     * @return `true` if [channelId] matches a known GMS payment/wallet channel pattern.
+     */
+    fun isGmsPaymentChannel(channelId: String?): Boolean {
+        return !channelId.isNullOrBlank() && gmsPaymentChannelRegex.containsMatchIn(channelId.trim())
+    }
+
+    /**
+     * Checks whether a `com.google.android.gms` notification's [title] and [text] look like a
+     * payment receipt by requiring both a parseable currency amount and payment-related wording.
+     *
+     * @param title Trimmed notification title.
+     * @param text Trimmed notification body text.
+     * @return `true` if both an amount and a payment/card indicator are present.
+     */
+    fun looksLikeGmsPaymentNotification(title: String, text: String): Boolean {
+        val parsed = parse(title, text)
+        if (parsed.amount == null) return false
+        val combined = "$title $text"
+        return gmsPaymentKeywordRegex.containsMatchIn(combined)
     }
 
     /**
@@ -149,8 +217,8 @@ object WalletNotificationParser {
     ): Boolean {
         val withinWindow = kotlin.math.abs(incomingTimestampMs - existingTimestampMs) <= windowMs
         if (!withinWindow) return false
-        return existingKey == incomingKey ||
-            (existingTitle.trim() == incomingTitle.trim() && existingText.trim() == incomingText.trim())
+        return (existingKey == incomingKey) ||
+            ((existingTitle.trim() == incomingTitle.trim()) && (existingText.trim() == incomingText.trim()))
     }
 
     /**

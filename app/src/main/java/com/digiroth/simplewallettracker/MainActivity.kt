@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.digiroth.simplewallettracker.export.CsvExporter
+import com.digiroth.simplewallettracker.service.DebugNotificationLog
 import com.digiroth.simplewallettracker.service.WalletNotificationListenerService
 import com.digiroth.simplewallettracker.ui.WalletTrackerScreen
 import com.digiroth.simplewallettracker.ui.WalletTrackerViewModel
@@ -63,11 +64,9 @@ class MainActivity : ComponentActivity() {
     private val snackbarHostState = SnackbarHostState()
 
     private val createCsvDocumentLauncher = registerForActivityResult(
-        ActivityResultContracts.CreateDocument("text/csv")
+        ActivityResultContracts.CreateDocument("text/csv"),
     ) { uri: Uri? ->
-        if (uri != null) {
-            exportCsvToUri(uri)
-        }
+        uri?.let(::exportCsvToUri)
     }
 
     private val requestPostNotificationsLauncher = registerForActivityResult(
@@ -93,6 +92,8 @@ class MainActivity : ComponentActivity() {
             SimpleWalletTrackerTheme {
                 // `by` unwraps Compose `State<T>` so `notifications` can be read like a plain `List`.
                 val notifications by viewModel.notifications.collectAsStateWithLifecycle()
+                val observedDebugNotifications by DebugNotificationLog.entries.collectAsStateWithLifecycle()
+                val showDebugTools = shouldShowTestButton()
                 var isListenerEnabled by remember {
                     mutableStateOf(
                         WalletNotificationListenerService.isNotificationAccessEnabled(this)
@@ -118,14 +119,16 @@ class MainActivity : ComponentActivity() {
                 WalletTrackerScreen(
                     notifications = notifications,
                     isListenerEnabled = isListenerEnabled,
-                    showDebugTestAction = shouldShowTestButton(),
+                    showDebugTestAction = showDebugTools,
                     snackbarHostState = snackbarHostState,
                     onOpenListenerSettings = ::openNotificationListenerSettings,
                     onExportCsv = ::launchCsvExport,
                     onShareCsv = ::shareCsvFile,
                     onDeleteNotification = viewModel::deleteNotification,
                     onClearAll = viewModel::clearAll,
-                    onSendTestNotification = ::requestAndPostDebugTestNotification
+                    onSendTestNotification = ::requestAndPostDebugTestNotification,
+                    observedDebugNotifications = if (showDebugTools) observedDebugNotifications else emptyList(),
+                    onClearDebugLog = DebugNotificationLog::clear
                 )
             }
         }
@@ -167,7 +170,13 @@ class MainActivity : ComponentActivity() {
                         CsvExporter.writeToStream(records, stream)
                     } ?: throw IOException("Unable to open destination output stream")
                 }
-                showSnackbar(getString(R.string.export_success_message, records.size))
+                showSnackbar(
+                    resources.getQuantityString(
+                        R.plurals.export_success_message,
+                        records.size,
+                        records.size,
+                    )
+                )
             } catch (e: Exception) {
                 showSnackbar(getString(R.string.export_error_message, e.localizedMessage ?: "error"))
             }
