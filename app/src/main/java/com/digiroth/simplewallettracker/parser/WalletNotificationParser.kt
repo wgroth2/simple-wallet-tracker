@@ -39,8 +39,15 @@ object WalletNotificationParser {
     /** Google Play Services package name, which posts NFC Tap & Pay receipts on many devices. */
     const val GOOGLE_PLAY_SERVICES_PACKAGE = "com.google.android.gms"
 
-    /** Default deduplication window (60 seconds) for repeated notification updates. */
+    /** Default deduplication window (60 seconds) for identical title+text across different keys/packages. */
     const val DEFAULT_DEDUP_WINDOW_MS = 60_000L
+
+    /**
+     * Deduplication window (72 hours) for notifications carrying the exact same Android
+     * `notification_key`, matching Google Wallet's `timeout=PT72H` lifetime so refreshed/re-posted
+     * Wallet notifications are not recorded as duplicate purchases.
+     */
+    const val KEY_DEDUP_WINDOW_MS = 72L * 60L * 60L * 1_000L
 
     private val gmsPaymentChannelRegex = Regex(
         """(tap[_-]?and[_-]?pay|wallet|payment|nfc[_-]?pay|card[_-]?transaction|pay[_-]notification|(^|[._-])pay($|[._-]))""",
@@ -190,8 +197,11 @@ object WalletNotificationParser {
     }
 
     /**
-     * Determines whether an incoming notification is a duplicate of a prior record within
-     * [windowMs].
+     * Determines whether an incoming notification is a duplicate of a prior record.
+     *
+     * Matches either the exact same [existingKey]/[incomingKey] within [keyWindowMs] (72 hours
+     * by default for Google Wallet notification refreshes), or identical trimmed title and text
+     * across different keys/packages within [windowMs] (60 seconds by default).
      *
      * @param existingKey Notification key of the stored record.
      * @param existingTitle Title of the stored record.
@@ -201,7 +211,8 @@ object WalletNotificationParser {
      * @param incomingTitle Title of the new event.
      * @param incomingText Text of the new event.
      * @param incomingTimestampMs Timestamp (epoch ms) of the new event.
-     * @param windowMs Deduplication time window in milliseconds.
+     * @param windowMs Payload deduplication time window in milliseconds (default 60 seconds).
+     * @param keyWindowMs Notification-key deduplication time window in milliseconds (default 72 hours).
      * @return `true` if the incoming event should be skipped as a duplicate.
      */
     fun isDuplicate(
@@ -213,12 +224,15 @@ object WalletNotificationParser {
         incomingTitle: String,
         incomingText: String,
         incomingTimestampMs: Long,
-        windowMs: Long = DEFAULT_DEDUP_WINDOW_MS
+        windowMs: Long = DEFAULT_DEDUP_WINDOW_MS,
+        keyWindowMs: Long = KEY_DEDUP_WINDOW_MS,
     ): Boolean {
-        val withinWindow = kotlin.math.abs(incomingTimestampMs - existingTimestampMs) <= windowMs
-        if (!withinWindow) return false
-        return (existingKey == incomingKey) ||
-            ((existingTitle.trim() == incomingTitle.trim()) && (existingText.trim() == incomingText.trim()))
+        val elapsedMs = kotlin.math.abs(incomingTimestampMs - existingTimestampMs)
+        val sameKeyWithinWindow = (existingKey == incomingKey) && (elapsedMs <= keyWindowMs)
+        val samePayloadWithinWindow = (elapsedMs <= windowMs) &&
+            (existingTitle.trim() == incomingTitle.trim()) &&
+            (existingText.trim() == incomingText.trim())
+        return sameKeyWithinWindow || samePayloadWithinWindow
     }
 
     /**

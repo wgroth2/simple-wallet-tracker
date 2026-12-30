@@ -45,28 +45,32 @@ interface WalletNotificationDao {
     suspend fun insert(notification: WalletNotificationEntity): Long
 
     /**
-     * Checks whether a matching notification has already been recorded within the
-     * deduplication time window.
+     * Checks whether a matching notification has already been recorded using a longer
+     * window for identical [notificationKey] refreshes (e.g., Google Wallet's 72-hour
+     * notification lifetime) and a shorter window for identical [title] + [text] payloads
+     * across different keys or packages.
      *
      * @param notificationKey The Android notification key.
      * @param title Raw notification title.
      * @param text Raw notification text.
-     * @param minTimestampMs Earliest timestamp (epoch ms) considered a duplicate.
+     * @param minKeyTimestampMs Earliest timestamp (epoch ms) to match an identical [notificationKey].
+     * @param minPayloadTimestampMs Earliest timestamp (epoch ms) to match identical [title] and [text].
      * @return The existing [WalletNotificationEntity] if found, or `null`.
      */
     @Query(
         """
         SELECT * FROM wallet_notifications
-        WHERE (notification_key = :notificationKey OR (title = :title AND text = :text))
-          AND timestamp_ms >= :minTimestampMs
+        WHERE (notification_key = :notificationKey AND timestamp_ms >= :minKeyTimestampMs)
+           OR (title = :title AND text = :text AND timestamp_ms >= :minPayloadTimestampMs)
         LIMIT 1
-        """
+        """,
     )
     suspend fun findRecentDuplicate(
         notificationKey: String,
         title: String,
         text: String,
-        minTimestampMs: Long
+        minKeyTimestampMs: Long,
+        minPayloadTimestampMs: Long,
     ): WalletNotificationEntity?
 
     /**

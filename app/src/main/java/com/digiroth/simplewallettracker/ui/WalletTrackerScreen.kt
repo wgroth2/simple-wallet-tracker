@@ -14,8 +14,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,12 +62,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.digiroth.simplewallettracker.BuildConfig
@@ -167,11 +174,18 @@ fun WalletTrackerScreen(
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val bottomContentPadding = innerPadding.calculateBottomPadding() + 8.dp
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .consumeWindowInsets(innerPadding)
+                .padding(
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    start = innerPadding.calculateStartPadding(layoutDirection) + 12.dp,
+                    end = innerPadding.calculateEndPadding(layoutDirection) + 12.dp,
+                )
         ) {
             ListenerStatusCard(
                 isListenerEnabled = isListenerEnabled,
@@ -218,12 +232,14 @@ fun WalletTrackerScreen(
                 EmptyNotificationsState(
                     modifier = Modifier
                         .fillMaxSize()
+                        .padding(bottom = bottomContentPadding)
                         .testTag("empty_state")
                 )
             } else {
                 NotificationsTable(
                     notifications = notifications,
                     onRowClick = { selectedNotification = it },
+                    bottomContentPadding = bottomContentPadding,
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("notifications_table")
@@ -457,6 +473,8 @@ private const val ABOUT_ICON_SIZE_PX = 192
 @Composable
 private fun AboutDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+    val privacyPolicyUrl = stringResource(R.string.about_privacy_policy_url)
     // `runCatching { ... }.getOrNull()` catches any exception and maps failures to `null`.
     // Adaptive icons are resolved via PackageManager and flattened with `toBitmap()` because
     // Compose's `painterResource` does not accept `<adaptive-icon>` XML resources directly.
@@ -534,6 +552,13 @@ private fun AboutDialog(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
+                Spacer(modifier = Modifier.height(4.dp))
+                TextButton(
+                    onClick = { uriHandler.openUri(privacyPolicyUrl) },
+                    modifier = Modifier.testTag("about_privacy_policy_button"),
+                ) {
+                    Text(text = stringResource(R.string.about_privacy_policy))
+                }
             }
         },
         confirmButton = {
@@ -634,12 +659,19 @@ private fun ListenerStatusCard(
 
 /**
  * Vertically and horizontally scrollable table of captured wallet notifications.
+ *
+ * @param notifications Captured notification records ordered newest-first.
+ * @param onRowClick Callback invoked when the user taps a transaction row.
+ * @param bottomContentPadding Bottom inset padding applied to the [LazyColumn] content so the
+ * final row clears the system navigation bar while still scrolling edge-to-edge.
+ * @param modifier Modifier applied to the outer scrollable container.
  */
 @Composable
 private fun NotificationsTable(
     notifications: List<WalletNotificationEntity>,
     onRowClick: (WalletNotificationEntity) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 8.dp,
 ) {
     val horizontalScrollState = rememberScrollState()
     val placeholder = stringResource(R.string.placeholder_empty_value)
@@ -661,7 +693,10 @@ private fun NotificationsTable(
         }
         HorizontalDivider()
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomContentPadding),
+        ) {
             items(
                 items = notifications,
                 key = { it.id }
@@ -706,7 +741,7 @@ private fun NotificationsTable(
  * @param width Fixed horizontal column width.
  */
 @Composable
-private fun TableHeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
+private fun TableHeaderCell(text: String, width: Dp) {
     Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
@@ -729,8 +764,8 @@ private fun TableHeaderCell(text: String, width: androidx.compose.ui.unit.Dp) {
 @Composable
 private fun TableBodyCell(
     text: String,
-    width: androidx.compose.ui.unit.Dp,
-    fontWeight: FontWeight = FontWeight.Normal
+    width: Dp,
+    fontWeight: FontWeight = FontWeight.Normal,
 ) {
     Text(
         text = text,

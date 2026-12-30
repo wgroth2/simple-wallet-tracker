@@ -41,8 +41,8 @@ android {
         applicationId = "com.digiroth.simplewallettracker"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
 
         buildConfigField("long", "BUILD_TIME_EPOCH_MILLIS", "${System.currentTimeMillis()}L")
         buildConfigField("int", "BUILD_NUMBER", currentBuildNumber.toString())

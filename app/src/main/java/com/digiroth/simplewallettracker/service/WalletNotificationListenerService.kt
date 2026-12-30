@@ -223,12 +223,14 @@ class WalletNotificationListenerService : NotificationListenerService() {
                 return null
             }
 
-            val minWindowMs = postTimeMs - WalletNotificationParser.DEFAULT_DEDUP_WINDOW_MS
+            val minKeyWindowMs = postTimeMs - WalletNotificationParser.KEY_DEDUP_WINDOW_MS
+            val minPayloadWindowMs = postTimeMs - WalletNotificationParser.DEFAULT_DEDUP_WINDOW_MS
             val duplicate = dao.findRecentDuplicate(
                 notificationKey = notificationKey,
                 title = title,
                 text = text,
-                minTimestampMs = minWindowMs
+                minKeyTimestampMs = minKeyWindowMs,
+                minPayloadTimestampMs = minPayloadWindowMs,
             )
             if (duplicate != null) return null
 

@@ -89,6 +89,8 @@
     <string name="about_build_format">Build: %1$s (#%2$d)</string>
     <string name="about_copyright">Copyright © 2026 Bill Roth</string>
     <string name="about_license">Licensed under the BSD 3-Clause License. Provided \"as is\", without warranty of any kind.</string>
+    <string name="about_privacy_policy">Privacy Policy</string>
+    <string name="about_privacy_policy_url" translatable="false">https://digiroth.com/simple-wallet-tracker/#privacy-policy</string>
 
     <!-- Content descriptions -->
     <string name="cd_about">About Simple Wallet Tracker</string>

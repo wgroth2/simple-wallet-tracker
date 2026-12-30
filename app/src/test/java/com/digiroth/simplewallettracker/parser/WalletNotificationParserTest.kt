@@ -90,22 +90,24 @@ class WalletNotificationParserTest {
     }
 
     @Test
-    fun isDuplicate_detectsSameKeyOrPayloadWithinWindow() {
+    fun isDuplicate_detectsSameKeyWithin72HoursAndSamePayloadWithin60Seconds() {
         val baseTime = 1_766_947_200_000L
 
+        // Same key 50 minutes later (Google Wallet refresh) -> duplicate
         assertTrue(
             WalletNotificationParser.isDuplicate(
-                existingKey = "key-1",
-                existingTitle = "Starbucks",
-                existingText = "$5.00",
+                existingKey = "0|com.google.android.apps.walletnfcrel|1001|-562296265|10369",
+                existingTitle = "CVS",
+                existingText = "$2.99 with Marriott Premier ••1972",
                 existingTimestampMs = baseTime,
-                incomingKey = "key-1",
-                incomingTitle = "Starbucks",
-                incomingText = "$5.00 updated",
-                incomingTimestampMs = baseTime + 5_000L
+                incomingKey = "0|com.google.android.apps.walletnfcrel|1001|-562296265|10369",
+                incomingTitle = "CVS",
+                incomingText = "$2.99 with Marriott Premier ••1972",
+                incomingTimestampMs = baseTime + 50L * 60L * 1_000L,
             )
         )
 
+        // Different key, same payload 10 seconds later (cross-package mirror) -> duplicate
         assertTrue(
             WalletNotificationParser.isDuplicate(
                 existingKey = "key-1",
@@ -115,10 +117,25 @@ class WalletNotificationParserTest {
                 incomingKey = "key-2",
                 incomingTitle = "Starbucks",
                 incomingText = "$5.00",
-                incomingTimestampMs = baseTime + 10_000L
+                incomingTimestampMs = baseTime + 10_000L,
             )
         )
 
+        // Different key, same payload 5 minutes later (two distinct purchases) -> NOT duplicate
+        assertFalse(
+            WalletNotificationParser.isDuplicate(
+                existingKey = "key-1",
+                existingTitle = "CVS",
+                existingText = "$2.99 with Marriott Premier ••1972",
+                existingTimestampMs = baseTime,
+                incomingKey = "key-2",
+                incomingTitle = "CVS",
+                incomingText = "$2.99 with Marriott Premier ••1972",
+                incomingTimestampMs = baseTime + 5L * 60L * 1_000L,
+            )
+        )
+
+        // Same key past 72-hour lifetime -> NOT duplicate
         assertFalse(
             WalletNotificationParser.isDuplicate(
                 existingKey = "key-1",
@@ -128,7 +145,7 @@ class WalletNotificationParserTest {
                 incomingKey = "key-1",
                 incomingTitle = "Starbucks",
                 incomingText = "$5.00",
-                incomingTimestampMs = baseTime + 120_000L
+                incomingTimestampMs = baseTime + WalletNotificationParser.KEY_DEDUP_WINDOW_MS + 1_000L,
             )
         )
     }

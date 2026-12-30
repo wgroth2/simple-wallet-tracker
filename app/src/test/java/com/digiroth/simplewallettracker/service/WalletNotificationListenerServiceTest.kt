@@ -117,6 +117,54 @@ class WalletNotificationListenerServiceTest {
     }
 
     /**
+     * Reproduces a real-world field test where Google Wallet re-posted the exact same CVS
+     * notification key 50 minutes later (within its 72-hour notification lifetime), verifying
+     * the refresh is deduplicated while a genuine second purchase with a new key is still recorded.
+     */
+    @Test
+    fun simulateGoogleWalletRepost_fiftyMinutesLater_deduplicatesSameKeyButAllowsNewPurchase() = runTest {
+        val fakeDao = InMemoryWalletNotificationDao()
+        val firstTapMs = 1_798_590_064_217L
+        val cvsKey = "0|com.google.android.apps.walletnfcrel|1001|-562296265|10369"
+
+        val first = WalletNotificationListenerService.processIncomingNotification(
+            packageName = WalletNotificationParser.GOOGLE_WALLET_PACKAGE,
+            channelId = "tapandpay.transactions.low",
+            title = "CVS",
+            text = "$2.99 with Marriott Premier ••1972",
+            postTimeMs = firstTapMs,
+            notificationKey = cvsKey,
+            dao = fakeDao,
+        )
+        assertNotNull(first)
+
+        // Google Wallet refreshes the exact same notification key 50 minutes later -> must be ignored
+        val repostFiftyMinLater = WalletNotificationListenerService.processIncomingNotification(
+            packageName = WalletNotificationParser.GOOGLE_WALLET_PACKAGE,
+            channelId = "tapandpay.transactions.low",
+            title = "CVS",
+            text = "$2.99 with Marriott Premier ••1972",
+            postTimeMs = firstTapMs + 50L * 60L * 1_000L,
+            notificationKey = cvsKey,
+            dao = fakeDao,
+        )
+        assertNull("Expected 50-minute Google Wallet re-post with identical key to be deduplicated", repostFiftyMinLater)
+
+        // Genuine second $2.99 CVS purchase 5 minutes later with a NEW Google Wallet tag -> must be kept
+        val distinctSecondPurchase = WalletNotificationListenerService.processIncomingNotification(
+            packageName = WalletNotificationParser.GOOGLE_WALLET_PACKAGE,
+            channelId = "tapandpay.transactions.low",
+            title = "CVS",
+            text = "$2.99 with Marriott Premier ••1972",
+            postTimeMs = firstTapMs + 5L * 60L * 1_000L,
+            notificationKey = "0|com.google.android.apps.walletnfcrel|1001|999888777|10369",
+            dao = fakeDao,
+        )
+        assertNotNull("Expected genuinely separate purchase with distinct key to be recorded", distinctSecondPurchase)
+        assertEquals(2, fakeDao.getAll().size)
+    }
+
+    /**
      * Lightweight in-memory [WalletNotificationDao] fake for fast JVM pipeline tests.
      */
     private class InMemoryWalletNotificationDao : WalletNotificationDao {
@@ -141,17 +189,17 @@ class WalletNotificationListenerServiceTest {
             return assignedId
         }
 
-        /** Mirrors Room's SQL deduplication lookup within `[minTimestampMs, ∞)`. */
+        /** Mirrors Room's SQL deduplication lookup using separate key and payload windows. */
         override suspend fun findRecentDuplicate(
             notificationKey: String,
             title: String,
             text: String,
-            minTimestampMs: Long
+            minKeyTimestampMs: Long,
+            minPayloadTimestampMs: Long,
         ): WalletNotificationEntity? {
             return items.firstOrNull { existing ->
-                existing.timestampMs >= minTimestampMs &&
-                    (existing.notificationKey == notificationKey ||
-                        (existing.title == title && existing.text == text))
+                ((existing.notificationKey == notificationKey) && (existing.timestampMs >= minKeyTimestampMs)) ||
+                    ((existing.title == title) && (existing.text == text) && (existing.timestampMs >= minPayloadTimestampMs))
             }
         }
 

@@ -190,5 +190,6 @@ class WalletTrackerScreenTest {
         composeRule.onNodeWithTag("about_button").performClick()
         composeRule.onNodeWithTag("about_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("about_build_info").assertIsDisplayed()
+        composeRule.onNodeWithTag("about_privacy_policy_button").assertIsDisplayed()
     }
 }

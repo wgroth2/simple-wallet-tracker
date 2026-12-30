@@ -68,15 +68,37 @@ class WalletNotificationDaoTest {
             notificationKey = "k-dup",
             title = "Starbucks",
             text = "$5.50 with Visa",
-            minTimestampMs = 50_000L
+            minKeyTimestampMs = 0L,
+            minPayloadTimestampMs = 50_000L,
         )
         assertNotNull(found)
+
+        // Same key matches even when outside the 60s payload window (e.g., 50 minutes later)
+        val foundSameKeyLater = dao.findRecentDuplicate(
+            notificationKey = "k-dup",
+            title = "Starbucks",
+            text = "$5.50 with Visa",
+            minKeyTimestampMs = 0L,
+            minPayloadTimestampMs = 3_000_000L,
+        )
+        assertNotNull(foundSameKeyLater)
+
+        // Different key with same payload outside the 60s window is NOT treated as duplicate
+        val notFoundDifferentKeyLater = dao.findRecentDuplicate(
+            notificationKey = "k-new-purchase",
+            title = "Starbucks",
+            text = "$5.50 with Visa",
+            minKeyTimestampMs = 0L,
+            minPayloadTimestampMs = 3_000_000L,
+        )
+        assertNull(notFoundDifferentKeyLater)
 
         val notFound = dao.findRecentDuplicate(
             notificationKey = "k-other",
             title = "Different",
             text = "$9.99",
-            minTimestampMs = 50_000L
+            minKeyTimestampMs = 0L,
+            minPayloadTimestampMs = 50_000L,
         )
         assertNull(notFound)
     }
